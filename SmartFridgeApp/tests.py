@@ -1,5 +1,6 @@
 from datetime import date, timedelta
-from django.test import TestCase, Client
+from django.core import mail
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth import get_user_model
 from .models import ProductDictionary, UserProduct, Area, Unit
 from .views import _with_freshness, _group_off_category, get_recipe_status
@@ -12,6 +13,23 @@ class SmartFridgeTests(TestCase):
         self.user = User.objects.create_user(username='testuser', password='password123')
         self.area = Area.objects.create(name='Main Fridge', owner=self.user)
         self.unit = Unit.objects.create(symbol='pcs', is_global=True)
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+        SITE_URL='https://fridgeproject-0tjd.onrender.com',
+    )
+    def test_password_reset_sends_email_with_reset_link(self):
+        self.user.email = 'testuser@example.com'
+        self.user.save(update_fields=['email'])
+
+        response = self.client.post('/password_reset/', {'email': self.user.email})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], '/password_reset/done/')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn('https://fridgeproject-0tjd.onrender.com/reset/', mail.outbox[0].body)
+        self.assertNotIn('127.0.0.1', mail.outbox[0].body)
 
     def test_product_dictionary_creation_with_carbs(self):
         product = ProductDictionary.objects.create(

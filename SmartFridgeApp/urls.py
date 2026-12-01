@@ -4,10 +4,14 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, include
 
 from . import views
+from .forms import SitePasswordResetForm
 
 urlpatterns = [
     # Password reset & Auth...
-    path('password_reset/', auth_views.PasswordResetView.as_view(template_name='regain-access/password_reset.html'),
+    path('password_reset/', auth_views.PasswordResetView.as_view(
+        template_name='regain-access/password_reset.html',
+        form_class=SitePasswordResetForm,
+    ),
          name='password_reset'),
     path('password_reset/done/',
          auth_views.PasswordResetDoneView.as_view(template_name='regain-access/password_reset_done.html'),
