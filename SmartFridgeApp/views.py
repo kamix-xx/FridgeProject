@@ -391,14 +391,19 @@ def delete_area(request):
         area_id = request.POST.get('area_id')
 
         if area_id:
-            area = get_object_or_404(Area, id=area_id)
+            with transaction.atomic():
+                area = get_object_or_404(Area, id=area_id)
 
-            if area.owner == request.user:
-                area.delete()
-                messages.success(request, 'Area deleted successfully.')
-            else:
-                area.users.remove(request.user)
-                messages.success(request, f'You have left the area "{area.name}".')
+                if area.owner == request.user:
+                    area.delete()
+                    messages.success(request, 'Area deleted successfully.')
+                elif area.users.filter(id=request.user.id).exists():
+                    area.users.remove(request.user)
+                    area.key = uuid.uuid4().hex[:12].upper()
+                    area.save()
+                    messages.success(request, f'You have left the area "{area.name}".')
+                else:
+                    messages.error(request, 'You do not have permission to perform this action.')
 
     return redirect('areas')
 
